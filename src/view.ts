@@ -362,7 +362,7 @@ export class ChatView extends ItemView {
     });
     this.setupDrop(root);
 
-    this.sendBtn = toolbar.createEl("button", { cls: "ai-send mod-cta", attr: { type: "button" } });
+    this.sendBtn = toolbar.createEl("button", { cls: "ai-send", attr: { type: "button" } });
     this.paintSendButton();
     this.sendBtn.onclick = () => {
       if (this.busy) this.stop();

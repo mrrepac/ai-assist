@@ -440,8 +440,11 @@
 }
 
 .ai-assist-chat .ai-composer .ai-clip { color: var(--text-muted); }
-.ai-assist-chat .ai-composer .ai-send { background: var(--interactive-accent); color: var(--text-on-accent); }
-.ai-assist-chat .ai-composer .ai-send:hover { background: var(--interactive-accent-hover); }
+.ai-assist-chat .ai-composer .ai-send {
+  background: var(--color-accent, var(--interactive-accent));
+  color: var(--text-on-accent);
+}
+.ai-assist-chat .ai-composer .ai-send:hover { background: var(--color-accent-1, var(--interactive-accent-hover)); }
 .ai-assist-chat .ai-composer .ai-send.is-stop { background: var(--background-modifier-error); }
 .ai-assist-chat .ai-composer .ai-send .svg-icon,
 .ai-assist-chat .ai-composer .ai-clip .svg-icon { width: 16px; height: 16px; }

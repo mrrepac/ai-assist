@@ -2,7 +2,7 @@ import { CHATGPT_PLAN_URL } from "./chatgpt-responses";
 import { AiAction, defaultActions } from "./actions";
 import { ApiConfig, Source, listModels } from "./api";
 import { DiffSegment } from "./diff";
-import { t } from "./i18n";
+import { t, translations } from "./i18n";
 import { isLegacyName, isLegacyPrompt, isLegacySlots, isRetired } from "./legacy";
 
 /**
@@ -560,15 +560,18 @@ export function mergeSettings(raw: unknown): AiAssistSettings {
   // Встроенные действия должны быть на месте даже после ручной правки data.json,
   // а пользовательские — пережить обновление плагина.
   const stored = Array.isArray(s.actions) ? s.actions.filter(isAction).map(cleanAction) : [];
-  const builtins = defaultActions().map((def) => {
+  // До появления zh-CN у пользователей с китайским интерфейсом сохранялись
+  // английские заготовки. Сверяем только с переводами того же действия.
+  const defaults = Object.values(translations).flatMap((strings) => defaultActions((key) => strings[key]));
+  const builtins = base.actions.map((def) => {
     const found = stored.find((a) => a.id === def.id);
     if (!found) return def;
     // Промпт и название лежат в data.json, поэтому новые заготовки сами не
     // доезжают. Заводское (нынешнее или из прошлой версии) обновляем,
     // переписанное под себя — оставляем как есть.
-    const ownPrompt =
-      found.prompt.trim() !== def.prompt.trim() && !isLegacyPrompt(found.prompt);
-    const ownName = found.name.trim() !== def.name.trim() && !isLegacyName(found.name);
+    const variants = defaults.filter((action) => action.id === def.id);
+    const ownPrompt = !variants.some((a) => a.prompt === found.prompt.trim()) && !isLegacyPrompt(found.prompt);
+    const ownName = !variants.some((a) => a.name === found.name.trim()) && !isLegacyName(found.name);
     return {
       ...def,
       ...found,

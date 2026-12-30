@@ -130,6 +130,14 @@ try {
     assert.equal(input.getAttribute("rows"), "1"); assert.equal(input.getAttribute("placeholder"), "Спроси что-нибудь…");
     assert.equal(input.getAttribute("aria-label"), "Сообщение"); assert.match(input.getAttribute("aria-description"), /Shift\+Enter/);
     assert.equal(input.value, "Draft"); assert.equal(send.icon, "arrow-up");
+    assert.equal(send.hasClass("mod-cta"), false);
+  });
+  check("Chinese send button label", () => {
+    globalThis.__locale = "zh-CN";
+    view.paintSendButton();
+    assert.equal(send.getAttribute("aria-label"), "发送");
+    delete globalThis.__locale;
+    view.paintSendButton();
   });
   check("header and composer model selectors retain their handlers", () => {
     let opened = 0; view.openModelMenu = () => opened++;
@@ -227,15 +235,22 @@ try {
     const theme = `:root{--font-ui-small:13px;--font-ui-smaller:11px;--size-4-1:4px;--size-4-2:8px;--size-4-3:12px;--size-2-1:2px;--size-2-2:4px;--radius-s:4px;--radius-m:8px;--background-primary:#fff;--background-secondary:#f6f6f6;--background-modifier-border:#dedede;--background-modifier-border-focus:#b5a0e9;--background-modifier-hover:#00000008;--interactive-accent:#8064cc;--interactive-accent-hover:#7254bd;--background-modifier-error:#b33434;--text-normal:#222;--text-muted:#666;--text-faint:#888;--text-on-accent:#fff;--color-green:#279456;--text-warning:#ac6a18}body{font:13px Arial;margin:0}*{box-sizing:border-box}.fixture{height:230px;display:inline-block;vertical-align:top}.dark{--background-primary:#202020;--background-modifier-border:#454545;--text-normal:#eee;--text-muted:#aaa;--text-faint:#888}.ai-assist-chat{background:var(--background-primary)}button,select,textarea{font:inherit}textarea{border:3px solid #aaa;box-shadow:0 0 0 2px #ccc}.ai-attach[style*="none"]{display:none}.ai-total{display:none}`;
     const fixtures = [280,360,480,530,800].flatMap(width => ["light","dark"].flatMap(mode => [false,true].map(long => `<section class="fixture ${mode}" data-width="${width}" data-long="${long}" style="width:${width}px">${long?longHTML:normalHTML}</section>`))).join("");
     // Reproduce the host padding that defeats the single-class root rule.
+    const maple = "body:is(:not(.css-settings-manager), .modal-control-gradient) button.mod-cta{--interactive-accent:transparent}.fixture{--color-accent:#7040cf}";
     const hostTheme = `.workspace-leaf-content .view-content{padding:12px 12px 32px}.host-fixture{display:inline-block;vertical-align:top}.status-bar{height:22px}`;
     const hostHTML = normalHTML.replace('class="ai-assist-chat"', 'class="view-content ai-assist-chat"');
     const hostFixtures = [280,530,800].flatMap(width => [230,640].map(height => `<section class="host-fixture" data-width="${width}" data-height="${height}" style="width:${width}px"><div class="workspace-leaf-content" style="height:${height}px">${hostHTML}</div><div class="status-bar"></div></section>`)).join("");
     const otherView = '<div class="workspace-leaf-content"><div id="other-view" class="view-content"></div></div>';
     const script = `const results=[...document.querySelectorAll('.fixture')].map(f=>{
       const c=f.querySelector('.ai-composer'),i=f.querySelector('textarea'),s=f.querySelector('.ai-send'),a=f.querySelector('.ai-clip'),m=f.querySelector('.ai-composer-model'),q=f.querySelector('.ai-shared-quota'),e=f.querySelector('select'),r=c.getBoundingClientRect();
+      f.classList.add("is-mobile");
+      const sendColor=getComputedStyle(s).backgroundColor, arrowColor=getComputedStyle(s.querySelector("svg")).color;
+      s.classList.add("is-stop");
+      const stopColor=getComputedStyle(s).backgroundColor;
+      s.classList.remove("is-stop");
+      f.classList.remove("is-mobile");
       const controls=[i,s,a,m,q,e,...f.querySelectorAll('.ai-quota-refresh')];
       const center=x=>{const b=x.getBoundingClientRect();return b.top+b.height/2;};
-      return {width:+f.dataset.width,theme:f.classList.contains('dark')?'dark':'light',long:f.dataset.long==='true',height:r.height,overflow:f.scrollWidth>f.clientWidth,inside:controls.every(e=>{const x=e.getBoundingClientRect();return x.left>=r.left&&x.right<=r.right+0.5}),border:getComputedStyle(i).borderTopWidth,shadow:getComputedStyle(i).boxShadow,background:getComputedStyle(c).backgroundColor,modelWidth:m.getBoundingClientRect().width,oneRow:Math.max(...[m,e,q].map(center))-Math.min(...[m,e,q].map(center))<1,aligned:Math.abs(center(a)-center(s))<1,wideAligned:Math.abs(center(a)-center(m))<1,titles:c.querySelectorAll('[title]').length,info:c.querySelectorAll('.ai-quota-info').length};
+      return {sendColor,arrowColor,stopColor,width:+f.dataset.width,theme:f.classList.contains('dark')?'dark':'light',long:f.dataset.long==='true',height:r.height,overflow:f.scrollWidth>f.clientWidth,inside:controls.every(e=>{const x=e.getBoundingClientRect();return x.left>=r.left&&x.right<=r.right+0.5}),border:getComputedStyle(i).borderTopWidth,shadow:getComputedStyle(i).boxShadow,background:getComputedStyle(c).backgroundColor,modelWidth:m.getBoundingClientRect().width,oneRow:Math.max(...[m,e,q].map(center))-Math.min(...[m,e,q].map(center))<1,aligned:Math.abs(center(a)-center(s))<1,wideAligned:Math.abs(center(a)-center(m))<1,titles:c.querySelectorAll('[title]').length,info:c.querySelectorAll('.ai-quota-info').length};
     });document.body.setAttribute('data-results',JSON.stringify(results));
     const hostResults=[...document.querySelectorAll('.host-fixture')].map(f=>{
       const root=f.querySelector('.view-content'),leaf=root.parentElement,c=f.querySelector('.ai-composer'),list=f.querySelector('.ai-list'),foot=f.querySelector('.ai-foot'),status=f.querySelector('.status-bar');
@@ -247,13 +262,16 @@ try {
       return {width:+f.dataset.width,height:+f.dataset.height,padding:[padding.paddingTop,padding.paddingRight,padding.paddingBottom,padding.paddingLeft],before,scrolled,resized:measure(),scrolls,otherPadding:getComputedStyle(document.querySelector('#other-view')).paddingBottom};
     });document.body.setAttribute('data-host-results',JSON.stringify(hostResults));`;
 
-    const file = join(dir,"layout.html"); writeFileSync(file,`<!doctype html><html><meta charset="utf-8"><style>${theme}\n${css}\n${hostTheme}</style><body>${fixtures}${hostFixtures}${otherView}<script>${script}</script></body></html>`);
+    const file = join(dir,"layout.html"); writeFileSync(file,`<!doctype html><html><meta charset="utf-8"><style>${theme}\n${css}\n${hostTheme}\n${maple}</style><body>${fixtures}${hostFixtures}${otherView}<script>${script}</script></body></html>`);
     const screenshot = process.argv.find(arg=>arg.startsWith("--screenshot="))?.slice(13);
     const run = spawnSync(edge,["--headless","--disable-gpu","--disable-extensions","--disable-background-networking","--no-first-run","--no-default-browser-check","--user-data-dir="+join(dir,"browser"),"--dump-dom","--virtual-time-budget=1000",...(screenshot?["--screenshot="+resolve(screenshot),"--window-size=1600,2300"]:[]),pathToFileURL(file).href],{encoding:"utf8",timeout:45000,windowsHide:true,maxBuffer:8*1024*1024});
     assert.equal(run.status,0,run.error?.message??run.stderr);
     const encoded = run.stdout.match(/data-results="([^"]*)"/)?.[1]; assert.ok(encoded,"Headless browser did not return geometry");
     const results=JSON.parse(encoded.replaceAll("&quot;",'"').replaceAll("&amp;","&"));
     for(const result of results) check(`rendered ${result.width}px ${result.theme}${result.long?" long model":""}`,()=>{
+      assert.equal(result.sendColor,"rgb(112, 64, 207)");
+      assert.equal(result.arrowColor,"rgb(255, 255, 255)");
+      assert.equal(result.stopColor,"rgb(179, 52, 52)");
       assert.equal(result.overflow,false,JSON.stringify(result)); assert.equal(result.inside,true,JSON.stringify(result));
       assert.equal(result.titles,0); assert.equal(result.info,0); assert.equal(result.aligned,true);
       if ((!result.long && result.width >= 480) || result.width >= 800) {

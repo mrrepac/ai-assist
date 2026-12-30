@@ -34,44 +34,44 @@ export interface AiAction {
 }
 
 /** Заготовки создаются на языке интерфейса — их видно и правится в настройках. */
-export function defaultActions(): AiAction[] {
+export function defaultActions(translate: typeof t = t): AiAction[] {
   return [
     {
       id: "spelling",
-      name: t("actSpelling"),
-      prompt: t("actSpellingPrompt"),
+      name: translate("actSpelling"),
+      prompt: translate("actSpellingPrompt"),
       mode: "replace",
       icon: "spell-check",
       builtin: true,
     },
     {
       id: "clarify",
-      name: t("actClarify"),
-      prompt: t("actClarifyPrompt"),
+      name: translate("actClarify"),
+      prompt: translate("actClarifyPrompt"),
       mode: "replace",
       icon: "wand-sparkles",
       builtin: true,
     },
     {
       id: "expand",
-      name: t("actExpand"),
-      prompt: t("actExpandPrompt"),
+      name: translate("actExpand"),
+      prompt: translate("actExpandPrompt"),
       mode: "replace",
       icon: "expand",
       builtin: true,
     },
     {
       id: "shorten",
-      name: t("actShorten"),
-      prompt: t("actShortenPrompt"),
+      name: translate("actShorten"),
+      prompt: translate("actShortenPrompt"),
       mode: "replace",
       icon: "scissors",
       builtin: true,
     },
     {
       id: "evaluate",
-      name: t("actEvaluate"),
-      prompt: t("actEvaluatePrompt"),
+      name: translate("actEvaluate"),
+      prompt: translate("actEvaluatePrompt"),
       mode: "chat",
       icon: "clipboard-check",
       builtin: true,

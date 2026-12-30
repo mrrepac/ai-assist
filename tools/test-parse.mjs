@@ -17,7 +17,7 @@ const obsidianStub = {
   setup(build) {
     build.onResolve({ filter: /^obsidian$/ }, (args) => ({ path: args.path, namespace: "obsidian-stub" }));
     build.onLoad({ filter: /.*/, namespace: "obsidian-stub" }, () => ({
-      contents: `export const moment = { locale: () => "en" };
+      contents: `export const moment = { locale: () => globalThis.testLocale ?? "en" };
                  export const requestUrl = async () => { throw new Error("not in tests"); };
                  export class TFile {}`,
       loader: "js",
@@ -40,6 +40,7 @@ async function load(entry, name) {
   return import("file:///" + outfile.replace(/\\/g, "/"));
 }
 
+const { t, translations } = await load("src/i18n.ts", "i18n");
 const { drainSse, endpoint, collectToolCalls, isLocalUrl, readSources, addUsage, describeError } = await load("src/api.ts", "api");
 const { cleanReply, offsetAt, sectionAt, sectionName } = await load("src/actions.ts", "actions");
 const { contextWindow, messageText, messageContent, docBlock, clipNote, dropTalk, afterFresh, mergeRestored } = await load("src/history.ts", "history");
@@ -1241,6 +1242,28 @@ const savedDoc = chatToMarkdown(
   "д",
 );
 check("документ в заметке — обычной ссылкой, не встроенной", savedDoc.includes("\n[[Книги/у.pdf]]"), true);
+
+// ——— локализация ———
+const placeholders = text => (text.match(/\{\w+\}/g) ?? []).sort();
+const oldActions = defaultSettings().actions;
+for (const locale of ["zh", "zh-CN", "zh-cn", "zh-Hans", "ZH-TW"]) {
+  globalThis.testLocale = locale;
+  check("китайский интерфейс " + locale, t("chatSend"), "发送");
+}
+const invalid = Object.entries(translations.en).filter(([key, english]) =>
+  !t(key).trim() || JSON.stringify(placeholders(english)) !== JSON.stringify(placeholders(t(key))));
+check("все китайские строки заполнены и сохраняют подстановки", invalid, []);
+check("подстановка в китайской карточке", t("toolCreate", { title: "示例" }), "创建笔记「示例」");
+const labels = actions => actions.map(({name, prompt}) => ({name, prompt}));
+const migrated = mergeSettings({ actions: oldActions }).actions;
+check("старые английские заготовки обновлены", labels(migrated), labels(defaultSettings().actions));
+const customBuiltin = { ...oldActions[0], name: "My editor", prompt: "Fix typos only" };
+check("свои правки заготовки сохраняются", labels(mergeSettings({ actions: [customBuiltin] }).actions)[0], labels([customBuiltin])[0]);
+globalThis.testLocale = "ru";
+check("русский интерфейс", t("chatSend"), "Отправить");
+globalThis.testLocale = "de";
+check("неизвестная локаль", t("chatSend"), "Send");
+delete globalThis.testLocale;
 
 // ——— разбор отказа провайдера ———
 // Текст ошибки — самое ценное, что есть в отказе, и терять его нельзя ни в

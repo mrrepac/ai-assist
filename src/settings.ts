@@ -723,7 +723,7 @@ export class AiAssistSettingTab extends PluginSettingTab {
         .setDesc(t("setNewNotePathDesc"))
         .addText((c) =>
           c
-            .setPlaceholder("Архив/ИИ")
+            .setPlaceholder(t("setNewNotePlaceholder"))
             .setValue(s.newNoteFolderPath)
             .onChange((v) => {
               s.newNoteFolderPath = v.trim();

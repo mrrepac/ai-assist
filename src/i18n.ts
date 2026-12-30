@@ -1,4 +1,5 @@
 import { moment } from "obsidian";
+import { zhCN } from "./zh-CN";
 
 const en = {
   chatGPTVerification: "Connection verification is pending. Fetch models again to retry safely; no new sign-in is required yet.",
@@ -361,6 +362,7 @@ const en = {
     "you send, it leaves nothing behind. Turned off, it lives only until the next " +
     "restart: the vault stays clean, but you cannot ask about yesterday’s screenshot again. " +
     "In a private chat nothing is ever written to the vault.",
+  setNewNotePlaceholder: "Archive/AI",
   setNewNotePath: "The folder",
   setNewNotePathDesc: "It will be created if it is not there yet. Empty means the vault root.",
   noSelection: "Select the text to work on",
@@ -370,9 +372,8 @@ const en = {
     "Send it?",
   tooBigGo: "Send",
   cutOff:
-    "The model ran out of room and cut the answer off mid-sentence. It is not going into the note — " +
-    "it would replace your text with half of it. Press “Finish it” to have the rest written, or " +
-    "take what you need from the card by hand.",
+    "The model hit its output limit. The note is unchanged. Open AI chat and press “Finish it” " +
+    "on the edit card, or select a shorter passage and try again.",
   chatCutOff: "The model hit its length limit and cut the answer off.",
   stale: "The text changed while the model was working, so nothing was replaced. The answer is below — copy it by hand if you still need it.",
   emptyReply: "The model returned an empty answer",
@@ -434,7 +435,7 @@ const en = {
     "0 — the model sticks to the text and repeats itself less, 1.5 — it improvises. " +
     "0.3 suits proofreading, 1.0 suits writing.",
   setMaxTokens: "Answer length limit",
-  setMaxTokensDesc: "In tokens; 0 — no limit (the server decides).",
+  setMaxTokensDesc: "In tokens. With 0 the provider sets the limit. The model’s limits still apply.",
   setStream: "Stream the answer",
   setStreamDesc:
     "Show the answer as it is generated. Turn off if your provider blocks streaming " +
@@ -504,10 +505,11 @@ const en = {
   chatToolLimit:
     "The model used up all {steps} rounds of edits and is still going. What it did is applied; " +
     "ask again if the work is not finished.",
-  errTimeout: "The provider stopped answering — the request was dropped",
-  errContext:
-    "The model was loaded with a context window too small for this request — reload it with a " +
-    "larger one, or send less: turn off the note as context, or start a new chat",
+  editEmpty: "The model returned no edited text for {chars} characters. The note is unchanged. Select a shorter passage or try another model.",
+  editNoOutput: "The model hit its output limit before returning edited text for {chars} characters. The note is unchanged. Select a shorter passage or increase the output limit if supported.",
+  errTooLarge: "The provider rejected the request as too large (HTTP 413). Select a shorter passage or remove attachments.",
+  errTimeout: "The request timed out. Try a shorter passage or enable streaming if supported.",
+  errContext: "The request exceeds the model’s context window. Select a shorter passage, start a new chat or use a larger context window.",
   errTools: "This model does not seem to support tools — turn them off in the settings",
   errImages: "This model does not seem to accept images — ask another one, or detach the file",
   errModelList: "The provider did not return a list of models",
@@ -871,6 +873,7 @@ const ru: typeof en = {
     "не оставляет. Выключено — живёт только до перезапуска: " +
     "хранилище чистое, но спросить заново про вчерашний скриншот уже не выйдет. " +
     "В приватном чате в хранилище не пишется ничего и никогда.",
+  setNewNotePlaceholder: "Архив/ИИ",
   setNewNotePath: "Папка",
   setNewNotePathDesc: "Если её нет — будет создана. Пусто — то же, что корень.",
   noSelection: "Выдели текст, с которым работать",
@@ -878,9 +881,8 @@ const ru: typeof en = {
   tooBigAsk: "В модель уйдёт {chars} знаков — больше твоего порога в {limit}. Отправлять?",
   tooBigGo: "Отправить",
   cutOff:
-    "Модель упёрлась в свой предел длины и оборвала ответ на полуслове. В заметку он не пойдёт — " +
-    "заменил бы твой текст его половиной. Нажми «Дописать», чтобы получить остаток, или забери " +
-    "с карточки руками, что нужно.",
+    "Модель достигла лимита ответа. Заметка не изменилась. Открой чат с ИИ и нажми «Дописать» " +
+    "на карточке правки или выдели фрагмент покороче и повтори действие.",
   chatCutOff: "Модель упёрлась в предел длины и оборвала ответ.",
   stale: "Пока модель работала, текст изменился, и замены не было. Ответ ниже — если он ещё нужен, перенеси руками.",
   emptyReply: "Модель вернула пустой ответ",
@@ -943,7 +945,7 @@ const ru: typeof en = {
     "0 — модель держится текста и меньше выдумывает, 1.5 — импровизирует. " +
     "Для вычитки хороша 0.3, для сочинения — 1.0.",
   setMaxTokens: "Предел длины ответа",
-  setMaxTokensDesc: "В токенах; 0 — не ограничивать, решает сервер.",
+  setMaxTokensDesc: "В токенах. При 0 лимит задаёт провайдер. Ограничения модели остаются.",
   setStream: "Показывать ответ по мере генерации",
   setStreamDesc:
     "Текст появляется на ходу. Выключи, если провайдер не пропускает потоковые запросы " +
@@ -1012,10 +1014,11 @@ const ru: typeof en = {
   chatToolLimit:
     "Модель израсходовала все {steps} кругов правок и не закончила. Сделанное применено; " +
     "спроси ещё раз, если работа не доведена до конца.",
-  errTimeout: "Провайдер перестал отвечать — запрос снят",
-  errContext:
-    "Модель загружена со слишком маленьким окном контекста — перезагрузи её с бо́льшим или " +
-    "отправь меньше: выключи заметку в контексте или начни новый чат",
+  editEmpty: "В запросе {chars} знаков. Модель не вернула исправленный текст. Заметка не изменилась. Выдели фрагмент покороче или выбери другую модель.",
+  editNoOutput: "В запросе {chars} знаков. Модель исчерпала лимит ответа ещё до выдачи текста. Заметка не изменилась. Выдели фрагмент покороче или увеличь лимит ответа, если провайдер позволяет.",
+  errTooLarge: "Провайдер отклонил слишком большой запрос (HTTP 413). Выдели фрагмент покороче или убери вложения.",
+  errTimeout: "Время ожидания истекло. Отправь фрагмент покороче или включи потоковый ответ, если провайдер его поддерживает.",
+  errContext: "Запрос не помещается в окно контекста модели. Выдели фрагмент покороче, начни новый чат или выбери модель с бо́льшим окном контекста.",
   errTools: "Похоже, эта модель не умеет инструменты — выключи их в настройках",
   errImages: "Похоже, эта модель не принимает картинки — спроси другую или сними вложение",
   errModelList: "Провайдер не отдал список моделей",
@@ -1028,9 +1031,12 @@ const ru: typeof en = {
 
 export type I18nKey = keyof typeof en;
 
+export const translations = { en, ru, zhCN };
+
 export function t(key: I18nKey, vars?: Record<string, string | number>): string {
   const lang = moment.locale();
-  let s = (lang === "ru" ? ru[key] : en[key]) ?? en[key];
+  const strings = lang === "ru" ? ru : lang.toLowerCase().startsWith("zh") ? zhCN : en;
+  let s = strings[key] ?? en[key];
   if (vars) {
     for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   }

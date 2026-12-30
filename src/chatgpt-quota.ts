@@ -282,7 +282,7 @@ export async function readChatGPTSharedQuota(expectedEmail: string, signal?: Abo
       timer = setTimeout(() => finish(failure("timeout")), TIMEOUT_MS);
       if (signal?.aborted) { abort(); return; }
       send({ id: 1, method: "initialize", params: {
-        clientInfo: { name: "ru_ai_assist_quota", title: "RU AI Assist shared allowance", version: "1.1.0" },
+        clientInfo: { name: "ru_ai_assist_quota", title: "RU AI Assist shared allowance", version: "1.1.1" },
       } });
     } catch { finish(failure("unavailable")); }
   });

@@ -804,8 +804,9 @@ export default class AiAssistPlugin extends Plugin implements ChatHost {
         // о нём. Но показать их надо: за них заплачено, и это всё, что осталось от
         // запроса. Хвост, а не начало: вывод у модели в конце.
         if (hasText(result.reasoning)) entry.content = result.reasoning.slice(-LOG_PREVIEW);
-        this.finishEntry(entry, "error", t("emptyReply"));
-        new Notice(t("emptyReply"));
+        const message = t(result.truncated ? "editNoOutput" : "editEmpty", { chars: sel.text.length });
+        this.finishEntry(entry, "error", message);
+        new Notice(message, 10000);
         return;
       }
       // Модель упёрлась в свой предел длины и оборвала ответ на полуслове.
@@ -1073,7 +1074,7 @@ export default class AiAssistPlugin extends Plugin implements ChatHost {
    * кнопку «Дописать», а полный текст остаётся в памяти. Хвост карточки — конец
    * ответа, а не начало: дописывать будут от него, и по нему видно, где встали.
    */
-  private holdUnfinished(entry: ActionEntry, held: Unfinished): void {
+  private holdUnfinished(entry: ActionEntry, held: Unfinished, message = t("cutOff")): void {
     this.unfinished.set(entry.id, held);
     // Тот же предел, что у карты отмены: в каждой записи целый текст, и на
     // большой заметке это мегабайты.
@@ -1090,7 +1091,7 @@ export default class AiAssistPlugin extends Plugin implements ChatHost {
     if (held.usage) {
       entry.usage = { prompt: held.usage.prompt, completion: held.usage.completion };
     }
-    this.finishEntry(entry, "error", t("cutOff"));
+    this.finishEntry(entry, "error", message);
   }
 
   /**
@@ -1155,6 +1156,13 @@ export default class AiAssistPlugin extends Plugin implements ChatHost {
         this.holdUnfinished(entry, held);
         return;
       }
+      // Пустое продолжение не завершает правку: в held.text всё ещё обрывок.
+      if (!hasText(result.text)) {
+        const message = t(result.truncated ? "editNoOutput" : "editEmpty", { chars: target.sel.text.length });
+        this.holdUnfinished(entry, held, message);
+        new Notice(message, 10000);
+        return;
+      }
       held.text += result.text;
       // Модель может не уложиться и во второй раз — тогда просто предлагаем
       // дописать снова, уже от нового конца.
@@ -1179,7 +1187,7 @@ export default class AiAssistPlugin extends Plugin implements ChatHost {
     } catch (e) {
       const message = e instanceof ApiError ? e.message : String(e);
       // Отложенное не выбрасываем: сеть отвалилась — попробуют ещё раз.
-      this.holdUnfinished(entry, held);
+      this.holdUnfinished(entry, held, controller.signal.aborted ? undefined : message);
       if (!controller.signal.aborted) new Notice(message, 8000);
     } finally {
       if (this.running === controller) this.running = null;

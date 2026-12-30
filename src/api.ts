@@ -80,6 +80,7 @@ interface WireSearchResult {
 }
 
 export interface WireChunk {
+  error?: unknown;
   usage?: WireUsage;
   citations?: unknown;
   search_results?: unknown;
@@ -345,29 +346,35 @@ function body(cfg: ApiConfig, messages: ChatMessage[], opts: ChatOptions): strin
  */
 export function describeError(status: number, raw: string, withImages = false): ApiError {
   let detail = "";
+  let code = "";
   try {
     const parsed = JSON.parse(raw) as
-      | { error?: { message?: string } | string; message?: string }
+      | { error?: { message?: string; code?: string; type?: string } | string; message?: string }
       | null;
     // У OpenAI в `error` лежит объект с полем message, но так не у всех. LM Studio
     // отвечает объектом на «нет такой модели» и голой строкой на всё остальное —
     // и вся её объяснительная часть пропадала, оставляя человека наедине с
     // «провайдер отклонил запрос». Текст ошибки — самое ценное, что есть в отказе.
     const wire = parsed?.error;
-    detail = (typeof wire === "string" ? wire : wire?.message) ?? parsed?.message ?? "";
+    if (wire && typeof wire === "object") code = [wire.code, wire.type].join(" ");
+    detail = String((typeof wire === "string" ? wire : wire?.message) ?? parsed?.message ?? "");
   } catch {
     detail = raw.slice(0, 300);
   }
   const known: Record<number, string> = {
+    200: t("errServer"),
     400: t("errBadRequest"),
     401: t("errAuth"),
     402: t("errBalance"),
     403: t("errForbidden"),
     404: t("errModel"),
+    408: t("errTimeout"),
+    413: t("errTooLarge"),
     422: t("errBadRequest"),
     429: t("errRateLimit"),
     500: t("errServer"),
     503: t("errBusy"),
+    504: t("errTimeout"),
   };
   const head = known[status] ?? `${t("errHttp")} ${status}`;
   // Модель без function calling отвечает на инструменты отказом по формату, и из
@@ -380,7 +387,12 @@ export function describeError(status: number, raw: string, withImages = false): 
   // загрузке, а не с тем, который модель умеет: у модели на 262 тысячи токенов
   // окно запросто оказывается восьмитысячным. Сам сервер объясняет это по-
   // английски и в терминах n_ctx — говорим то же самое словами и по-русски.
-  const hint = /n_ctx|context (length|size|window)/i.test(detail)
+  if (status === 413 || status === 408 || status === 504) {
+    return new ApiError(detail ? head + " — " + detail : head, status);
+  }
+  const reason = (code + " " + detail).replace(/[_-]/g, " ");
+  const contextExceeded = /n ctx|context (length|size|window|limit)|(?:prompt|input|request) (?:is )?too long|too many (?:input )?tokens/i.test(reason);
+  const hint = contextExceeded
     ? " " + t("errContext")
     : /tool|function[ _-]?call/i.test(detail)
       ? " " + t("errTools")
@@ -402,6 +414,10 @@ function readJson(raw: string): unknown {
   } catch {
     return null;
   }
+}
+
+function isLengthLimit(reason?: string | null): boolean {
+  return reason === "length" || reason === "max_tokens" || reason === "max_output_tokens";
 }
 
 function readUsage(u: WireUsage | undefined): Usage | null {
@@ -455,7 +471,9 @@ async function plainChat(
     res = await Promise.race([request, race.promise]);
   } catch (e) {
     if (e instanceof ApiError) throw e;
-    throw new ApiError(t("errNetwork") + " " + (e instanceof Error ? e.message : String(e)));
+    const detail = e instanceof Error ? e.message : String(e);
+    if (/timed? ?out|ETIMEDOUT/i.test(detail)) throw new ApiError(t("errTimeout"));
+    throw new ApiError(t("errNetwork") + " " + detail);
   } finally {
     race.cancel();
   }
@@ -463,6 +481,8 @@ async function plainChat(
 
   const json = readJson(res.text ?? "") as WireChunk | null;
   if (!json) throw new ApiError(t("errBadReply"));
+  // Некоторые прокси передают отказ модели в теле успешного HTTP-ответа.
+  if (json.error) throw describeError(res.status, res.text);
   const msg: WireDelta = json.choices?.[0]?.message ?? {};
   const text = String(msg.content ?? "");
   const reasoning = String(msg.reasoning_content ?? msg.reasoning ?? "");
@@ -479,7 +499,7 @@ async function plainChat(
     usage: readUsage(json.usage),
     toolCalls,
     sources: readSources(json),
-    truncated: json.choices?.[0]?.finish_reason === "length",
+    truncated: isLengthLimit(json.choices?.[0]?.finish_reason),
   };
 }
 
@@ -607,7 +627,7 @@ async function streamChat(
     usage,
     toolCalls: [...calls.values()],
     sources,
-    truncated: finish === "length",
+    truncated: isLengthLimit(finish),
   };
 }
 
